@@ -8,6 +8,7 @@ a task board for coding agents.
 | `herdr-mod/` | Mod for [herdr](https://herdr.dev): the board in a tab, columns by status. Shows which agent works on a card, edits cards, starts an agent on a card. |
 | `skills/task/` | Claude Code skill `/task <id>`: take a card, do the work in a git worktree, pass the gates, hand it over to `to_merge`. |
 | `skills/merge-train/` | Claude Code skill `/merge-train`: check each branch in the queue against its acceptance criteria, merge, close the cards, run the regression once. |
+| `skills/epic/` | Claude Code skill `/epic <epic>`: orchestrate the cards of one epic. Starts a `/task` agent per card in herdr, answers their questions, checks the results, starts `/merge-train`. |
 
 Everything goes through the `kanban` CLI. Nothing here touches the database directly.
 
@@ -24,6 +25,7 @@ mkdir -p ~/.config/herdr-app/mods ~/.claude/skills
 ln -sfn "$PWD/herdr-mod" ~/.config/herdr-app/mods/kanban
 ln -sfn "$PWD/skills/task" ~/.claude/skills/task
 ln -sfn "$PWD/skills/merge-train" ~/.claude/skills/merge-train
+ln -sfn "$PWD/skills/epic" ~/.claude/skills/epic
 ```
 
 Open the board:
@@ -33,6 +35,10 @@ herdr-app do tab.new '{"mod":"kanban","name":"kanban"}'
 ```
 
 The skills run long commands through [taskd](https://github.com/potatoespotato/taskd).
+`/epic` needs [relayd](https://github.com/potatoespotato/relayd), the message bus between
+the orchestrator, the agents and the merge train, and a project policy in
+`<repo>/.claude/epic-policy.md` (sections: `skills/epic/SKILL.md`, §9). `/merge-train` uses
+the bus to allow one train per board; `/task` alone does not need it.
 Skill texts and the UI are in Russian.
 
 ## Check
