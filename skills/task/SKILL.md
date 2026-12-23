@@ -23,7 +23,7 @@ BOARD=$(jq -r 'if length == 1 then .[0].board_id else empty end' <<<"$BOARDS")
 # BOARD пуст → досок несколько (или ни одной): спроси пользователя, какую, задай BOARD=<board_id>
 # и дальше зови `kanban --board "$BOARD" …`.
 # repo из карточки → его конфиг; пустой repo — единственный repo доски. Нет такого → exit ≠ 0: стоп.
-REPO_CFG() { jq -ce --arg b "$BOARD" --arg r "$1" '
+REPO_CFG() { jq -ce --arg b "$BOARD" --arg r "${1}" '
   (.[] | select(.board_id == $b) | .repos) as $repos
   | if $r != "" then $repos[$r] else ($repos | if length == 1 then .[] else null end) end' <<<"$BOARDS"; }
 ```
@@ -35,6 +35,12 @@ feat-ветке не трогай: его пишет `kanban export` на шаг
 `repos.<repo>.procedure` (путь от `path` репозитория) и `CLAUDE.md` +
 `.claude/rules/` репозитория карточки. Они уточняют шаги ниже; при конфликте
 побеждает проектный файл. Процедуры нет — шаги ниже действуют как есть.
+
+## Режим эпика
+
+Тебя запустил оркестратор (в первом сообщении есть `ORCH=` и путь к наказу) → «чат»,
+«ack» и «пользователь» ниже значат оркестратора. Переписка с ним — через шину `relay`
+по наказу, `AskUserQuestion` не используй. Без оркестратора шина не нужна.
 
 ## Режим пары (back + front одним агентом)
 

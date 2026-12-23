@@ -24,11 +24,11 @@ BOARD=$(jq -r 'if length == 1 then .[0].board_id else empty end' <<<"$BOARDS")
 # BOARD пуст → досок несколько (или ни одной): спроси пользователя, какую, задай BOARD=<board_id>
 # и дальше зови `kanban --board "$BOARD" …`.
 # repo из карточки → его конфиг; пустой repo — единственный repo доски. Нет такого → exit ≠ 0: стоп.
-REPO_CFG() { jq -ce --arg b "$BOARD" --arg r "$1" '
+REPO_CFG() { jq -ce --arg b "$BOARD" --arg r "${1}" '
   (.[] | select(.board_id == $b) | .repos) as $repos
   | if $r != "" then $repos[$r] else ($repos | if length == 1 then .[] else null end) end' <<<"$BOARDS"; }
-repo_dir() { REPO_CFG "$1" | jq -er .path; }
-base_of()  { REPO_CFG "$1" | jq -er .integration_branch; }
+repo_dir() { REPO_CFG "${1}" | jq -er .path; }
+base_of()  { REPO_CFG "${1}" | jq -er .integration_branch; }
 ```
 
 🛑 **Доску правит только CLI `kanban`.**
@@ -45,7 +45,22 @@ base_of()  { REPO_CFG "$1" | jq -er .integration_branch; }
 — дописать: `kanban edit <id> --note "$(kanban show <id> | jq -r .note) | merge-train: …"`.
 У фронта пары первая строка `pair:` обязана выжить.
 
-## 0. Pre-flight
+## 0. Шина и pre-flight
+
+Трейн на доске один: это держит блокировка шины `relay`.
+
+```bash
+ME="train:$BOARD/<N>"          # N — из сообщения запуска; нет → $(date +%m%d%H%M)
+relay join "$ME" --role train --session "${HC_TERMINAL_ID:-}"
+relay lock acquire "merge-train:$BOARD" --holder "$ME"
+```
+
+- Exit 2 → идёт другой трейн, он возьмёт очередь или её остаток. `relay lock release`
+  (выйти из очереди), `relay leave "$ME"`, стоп, отчёт с адресом держателя.
+- Lease — 30 мин. `relay lock renew "merge-train:$BOARD" --holder "$ME" --lease 2h` перед
+  регрессом (§1.1, §4) и перед ожиданием ответа; между ветками — `renew` без `--lease`.
+  Отказ `renew` → блокировка утрачена: новых мержей не начинай, сообщи в чат.
+- `relay` недоступен → предупреди в чате и работай без него: итог — только в отчёте.
 
 По каждому репозиторию, у которого есть карточки в очереди:
 
@@ -332,15 +347,26 @@ actions, что осталось поднятым.
 
 ### Итог оркестраторам
 
-Сгруппируй карточки прогона по полю `epic`. Оркестратор эпика (skill `epic`) — `ORCH=`
-в первой строке `~/.local/state/orchestration/<repo-slug>-<epic>/state.md`; терминал
-должен быть жив (`hc ls`). Каждому живому — одно сообщение `hc send <ORCH> '…'`, только о
-его карточках:
+Сгруппируй карточки прогона по полю `epic`. На каждый эпик — одно событие, только о его
+карточках:
+
+```bash
+relay send --from "$ME" --channel "epic:$BOARD/<epic>" --kind notice \
+  --subject 'merge-train <N>: итог' --body '…' --ref <отчёт>
+```
 
 - `id` · итог · хеш мержа; возвращённые и пропущенные — с причиной;
 - red регресса и фикс-коммиты, которые относятся к его карточкам;
-- общий итог регресса одной строкой, хеш базы после прогона, путь к полному отчёту.
+- общий итог регресса одной строкой, хеш базы после прогона.
 
-Вопрос по карточке (§2.3, §3) — тоже оркестратору её эпика. Нет эпика или живого
-оркестратора → в чат и тому, кто запустил трейн. `HC_TERMINAL_ID` не задан →
-сообщений не шли, всё в отчёте.
+Есть оркестраторы других эпиков (`relay who --channel "board:$BOARD"`) → короткая сводка
+в `--channel "board:$BOARD"`: общий итог и хеш базы, без повтора итогов по эпикам. «Канала нет» или
+«закрыт» → у эпика нет оркестратора, его карточки — только в отчёте.
+
+Вопрос по карточке (§2.3, §3) — оркестратору её эпика: `--kind question --blocking
+--card <id>`, затем `relay wait "$ME"` через `Bash(run_in_background: true)` и конец хода;
+`relay next "$ME"` отдаст ответ, закрой его `relay ack "$ME" <n>`. Отказ «нет получателя»
+или нет канала → вопрос в чат.
+
+Последними командами: `relay lock release "merge-train:$BOARD" --holder "$ME"`,
+`relay leave "$ME"` — при любом исходе прогона.
