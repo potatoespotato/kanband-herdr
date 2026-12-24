@@ -1,6 +1,6 @@
 # Эпик {epic} — отчёт ({date})
 
-`{integration_branch}` = `<hash>`, впереди origin на N коммитов, не запушено.
+`{integration_branch}` = `<hash>`.
 Карточки эпика: всего N; done N, todo N, прочие N. Merge-train: N, финальный
 регресс: <итог с числами>.
 
