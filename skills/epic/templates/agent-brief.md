@@ -8,7 +8,9 @@
 ## Шина
 
 Первым делом, из папки репозитория:
-`relay join "$ME" --role agent --session "$HC_TERMINAL_ID"`.
+`relay join "$ME" --role agent --session "$HC_TERMINAL_ID"`. Он печатает число
+входящих. Не ноль → разбери их через `relay next "$ME"` до начала работы: это решения
+пользователя по твоей карточке.
 
 Ожидание ответа:
 
@@ -40,14 +42,15 @@
 
 ## Оценка и вопросы — файлами
 
-1. Pre-task assessment + черновик acceptance → `$RUN/assessment.md`.
+1. Pre-task assessment + черновик acceptance → `$RUN/assessment.md`. Развилки, известные к
+   этому моменту, — там же (`D1`, `D2`…), отдельный `question` о них не шли.
    Затем отправь и жди ответа:
 
    ```bash
    relay send --from "$ME" --channel "$CH" --card <id> --blocking \
      --kind assessment --subject '<id>: оценка' --ref "$RUN/assessment.md"
    ```
-2. Развилка в ходе работы → `$RUN/questions.md`, вопросы `D1`, `D2`…, у
+2. Новая развилка в ходе работы → `$RUN/questions.md`, вопросы `D1`, `D2`…, у
    каждого варианты `A`/`B` с последствиями и `file:line`. Затем так же:
    `--kind question --subject '<id>: D1 …' --ref "$RUN/questions.md"`, и жди ответа.
 3. До ответа на оценку или развилку не правь код.
